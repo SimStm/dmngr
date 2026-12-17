@@ -8,6 +8,8 @@ The human-facing usage guide stays in the pt-BR [`README.md`](./README.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
 - Install and update apps shipped as archives: `.zip`, `.7z`, `.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`
