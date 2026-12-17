@@ -189,7 +189,7 @@ export function parseGithubUrl(url: URL): GithubRef | null {
 
     if (section === "archive") {
       throw new UsageError("arquivos de código-fonte do GitHub não são instaláveis", {
-        hint: `use o asset publicado na release (.dmg/.pkg) em https://github.com/${owner}/${repo}/releases`,
+        hint: `use o asset publicado na release (.dmg/.pkg/.zip) em https://github.com/${owner}/${repo}/releases`,
       });
     }
 
@@ -197,7 +197,7 @@ export function parseGithubUrl(url: URL): GithubRef | null {
       if (RESERVED_FIRST_SEGMENTS.has(owner.toLowerCase())) return null;
       if (NON_INSTALLABLE_SECTIONS.has(section)) {
         throw new UsageError(`esse link do GitHub (/${section}/…) não aponta para um arquivo instalável`, {
-          hint: `use a página do repositório (https://github.com/${owner}/${repo}) ou a URL do asset (.dmg/.pkg)`,
+          hint: `use a página do repositório (https://github.com/${owner}/${repo}) ou a URL do asset (.dmg/.pkg/.zip)`,
         });
       }
       return null;

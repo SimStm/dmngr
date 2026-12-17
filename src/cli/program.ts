@@ -172,7 +172,7 @@ function buildProgram(): Command {
     program
       .command("install")
       .description("instala (ou atualiza) um app a partir de URL HTTPS ou arquivo local")
-      .argument("<url-ou-arquivo>", "URL https:// ou caminho de um .dmg/.pkg"),
+      .argument("<url-ou-arquivo>", "URL https:// ou caminho de um .dmg/.pkg/.zip (ou .7z/.tar.*)"),
   )
     .option("--dry-run", "mostra o plano sem baixar nem alterar nada")
     .option("--reinstall", "instala mesmo quando a versão e o hash são idênticos")

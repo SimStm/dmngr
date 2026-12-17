@@ -63,7 +63,7 @@ export function decideGithubCheck(item: RegistryItem, release: GithubRelease, se
       reason: "release-sem-asset-instalavel",
       evidence: "github-release",
       availableVersion: null,
-      hint: `a release ${release.tag} não publica arquivos .dmg/.pkg`,
+      hint: `a release ${release.tag} não publica arquivos .dmg/.pkg/.zip`,
     };
   }
   if ("ambiguous" in selection) {

@@ -2,20 +2,38 @@ import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { pathExists } from "../fsx.ts";
 
-export type ArtifactFormat = "dmg" | "dmg-encrypted" | "pkg-flat" | "pkg-bundle" | "zip" | "unknown";
+export type ArtifactFormat = "dmg" | "dmg-encrypted" | "pkg-flat" | "pkg-bundle" | "archive" | "unknown";
+
+/** Tipo de arquivo compactado; gzip/bzip2/xz são tratados como tar comprimido. */
+export type ArchiveKind = "zip" | "7z" | "tar" | "tar-gzip" | "tar-bzip2" | "tar-xz";
 
 export interface ArtifactFormatInfo {
   format: ArtifactFormat;
   detail: string;
+  /** Presente apenas quando format === "archive". */
+  archive?: ArchiveKind;
 }
 
-const ZIP_MAGIC_FIRST = 0x50;
+const HEAD_BYTES = 512;
+const SEVEN_ZIP_MAGIC = [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c];
+const XZ_MAGIC = [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
+
+function startsWith(bytes: Uint8Array, magic: number[], offset = 0): boolean {
+  return magic.every((value, index) => bytes[offset + index] === value);
+}
+
+function archive(kind: ArchiveKind, detail: string): ArtifactFormatInfo {
+  return { format: "archive", archive: kind, detail };
+}
 
 /**
  * Detecção por conteúdo, não por extensão/Content-Type.
  *  - XAR ("xar!") = pacote flat do macOS
  *  - trailer "koly" = imagem UDIF (DMG); "encrcdsa" = DMG criptografado
- *  - "PK" = ZIP (não suportado no MVP)
+ *  - "PK" = ZIP; "7z\xBC\xAF" = 7-Zip; gzip/bzip2/xz/"ustar" = tar (comprimido ou não)
+ *
+ * Ordem importa: o trailer "koly" é checado ANTES das assinaturas de fluxo comprimido,
+ * porque um DMG UDBZ começa com um bloco bzip2 ("BZh").
  */
 export async function detectFormat(path: string): Promise<ArtifactFormatInfo> {
   const stats = await stat(path);
@@ -33,12 +51,13 @@ export async function detectFormat(path: string): Promise<ArtifactFormatInfo> {
 
   const handle = await open(path, "r");
   try {
-    const head = new Uint8Array(4);
-    const headRead = await handle.read(head, 0, 4, 0);
+    const head = new Uint8Array(HEAD_BYTES);
+    const headRead = await handle.read(head, 0, HEAD_BYTES, 0);
     if (headRead.bytesRead >= 4) {
       const magic = String.fromCharCode(head[0] ?? 1, head[1] ?? 0, head[2] ?? 0, head[3] ?? 0);
       if (magic === "xar!") return { format: "pkg-flat", detail: "pacote flat (XAR)" };
-      if (ZIP_MAGIC_FIRST === head[0] && head[1] === 0x4b) return { format: "zip", detail: "arquivo ZIP" };
+      if (startsWith(head, [0x50, 0x4b, 0x03, 0x04])) return archive("zip", "arquivo ZIP");
+      if (startsWith(head, SEVEN_ZIP_MAGIC)) return archive("7z", "arquivo 7-Zip");
     }
 
     if (stats.size >= 512) {
@@ -51,6 +70,13 @@ export async function detectFormat(path: string): Promise<ArtifactFormatInfo> {
       }
     }
 
+    if (startsWith(head, [0x1f, 0x8b])) return archive("tar-gzip", "arquivo tar.gz");
+    if (startsWith(head, [0x42, 0x5a, 0x68])) return archive("tar-bzip2", "arquivo tar.bz2");
+    if (startsWith(head, XZ_MAGIC)) return archive("tar-xz", "arquivo tar.xz");
+    if (headRead.bytesRead >= 262 && startsWith(head, [0x75, 0x73, 0x74, 0x61, 0x72], 257)) {
+      return archive("tar", "arquivo tar");
+    }
+
     return { format: "unknown", detail: "formato não reconhecido" };
   } finally {
     await handle.close();
@@ -58,5 +84,5 @@ export async function detectFormat(path: string): Promise<ArtifactFormatInfo> {
 }
 
 export function isInstallableFormat(format: ArtifactFormat): boolean {
-  return format === "dmg" || format === "pkg-flat" || format === "pkg-bundle";
+  return format === "dmg" || format === "pkg-flat" || format === "pkg-bundle" || format === "archive";
 }

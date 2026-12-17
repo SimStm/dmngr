@@ -239,8 +239,15 @@ export function sha256FromDigest(digest: string | null): string | null {
   return match?.[1]?.toLowerCase() ?? null;
 }
 
+const NATIVE_ASSET = /\.(dmg|pkg)$/i;
+const ARCHIVE_ASSET = /\.(zip|7z|tar|tgz|tar\.gz|tbz2?|tar\.bz2|txz|tar\.xz)$/i;
+
 export function isInstallableAssetName(name: string): boolean {
-  return /\.(dmg|pkg)$/i.test(name);
+  return NATIVE_ASSET.test(name) || ARCHIVE_ASSET.test(name);
+}
+
+export function isArchiveAssetName(name: string): boolean {
+  return ARCHIVE_ASSET.test(name);
 }
 
 export type AssetPlatform = "mac" | "windows" | "linux" | "unknown";
@@ -285,13 +292,21 @@ export interface AssetSelectionOptions {
  * Seleciona o asset instalável para macOS, priorizando a arquitetura da máquina.
  * Nunca escolhe sozinho entre vários candidatos igualmente compatíveis, e nunca
  * devolve um asset que não possa rodar nesta máquina.
+ *
+ * Arquivos compactados (.zip, .tar.gz…) só entram na heurística quando a release não
+ * publica .dmg/.pkg e o nome declara macOS (um "fonte.tar.gz" não é um app). Um nome
+ * exato (URL do asset, --pin, padrão salvo) aceita qualquer compactado não-Windows/Linux.
  */
 export function selectReleaseAsset(release: GithubRelease, options: AssetSelectionOptions): AssetSelectionResult | null {
-  const installable = release.assets.filter((asset) => isInstallableAssetName(asset.name) && isMacAsset(asset.name));
-  if (installable.length === 0) return null;
+  const candidates = release.assets.filter((asset) => isInstallableAssetName(asset.name) && isMacAsset(asset.name));
+  if (candidates.length === 0) return null;
+  const native = candidates.filter((asset) => !isArchiveAssetName(asset.name));
+  const archives = candidates.filter(
+    (asset) => isArchiveAssetName(asset.name) && MAC_TOKENS.some((token) => hasToken(asset.name, token)),
+  );
 
   const byExactName = (name: string | null | undefined): GithubAsset | null =>
-    name == null ? null : (installable.find((asset) => asset.name === name) ?? null);
+    name == null ? null : (candidates.find((asset) => asset.name === name) ?? null);
 
   const hintMatch = byExactName(options.assetName);
   if (hintMatch !== null) return { asset: hintMatch, matchedBy: "asset-name", arch: classifyArchName(hintMatch.name) };
@@ -301,6 +316,8 @@ export function selectReleaseAsset(release: GithubRelease, options: AssetSelecti
     return { asset: patternMatch, matchedBy: "saved-pattern", arch: classifyArchName(patternMatch.name) };
   }
 
+  const installable = native.length > 0 ? native : archives;
+  if (installable.length === 0) return null;
   const classified = installable.map((asset) => ({ asset, arch: classifyArchName(asset.name) }));
   const machine = classified.filter((entry) => entry.arch === options.machineArch);
   const universal = classified.filter((entry) => entry.arch === "universal" || entry.arch === "unknown");

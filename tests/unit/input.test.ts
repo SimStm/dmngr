@@ -146,7 +146,30 @@ describe("detectFormat", () => {
 
       const zip = join(dir, "fake.zip");
       await writeFile(zip, Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]));
-      expect((await detectFormat(zip)).format).toBe("zip");
+      expect(await detectFormat(zip)).toMatchObject({ format: "archive", archive: "zip" });
+
+      const magics: [string, number[], string][] = [
+        ["fake.7z", [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0x00], "7z"],
+        ["fake.tgz", [0x1f, 0x8b, 0x08, 0x00], "tar-gzip"],
+        ["fake.tbz", [0x42, 0x5a, 0x68, 0x39], "tar-bzip2"],
+        ["fake.txz", [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00], "tar-xz"],
+      ];
+      for (const [name, bytes, kind] of magics) {
+        const path = join(dir, name);
+        await writeFile(path, Buffer.concat([Buffer.from(bytes), Buffer.alloc(64)]));
+        expect(await detectFormat(path)).toMatchObject({ format: "archive", archive: kind });
+      }
+      const tar = Buffer.alloc(1024);
+      tar.write("ustar", 257);
+      await writeFile(join(dir, "fake.tar"), tar);
+      expect(await detectFormat(join(dir, "fake.tar"))).toMatchObject({ format: "archive", archive: "tar" });
+
+      // DMG UDBZ começa com bloco bzip2: o trailer "koly" precisa vencer.
+      const udbz = new Uint8Array(1024);
+      udbz.set([0x42, 0x5a, 0x68, 0x39], 0);
+      udbz.set([0x6b, 0x6f, 0x6c, 0x79], 1024 - 512);
+      await writeFile(join(dir, "udbz.dmg"), udbz);
+      expect((await detectFormat(join(dir, "udbz.dmg"))).format).toBe("dmg");
 
       const unknown = join(dir, "fake.bin");
       await writeFile(unknown, "conteúdo qualquer");

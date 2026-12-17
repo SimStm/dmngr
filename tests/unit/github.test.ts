@@ -59,7 +59,10 @@ describe("selectReleaseAsset", () => {
   test("reconhece extensões instaláveis", () => {
     expect(isInstallableAssetName("Editor-arm64.dmg")).toBe(true);
     expect(isInstallableAssetName("Editor.pkg")).toBe(true);
-    expect(isInstallableAssetName("Editor.zip")).toBe(false);
+    expect(isInstallableAssetName("Editor.zip")).toBe(true);
+    expect(isInstallableAssetName("Editor-macos.tar.gz")).toBe(true);
+    expect(isInstallableAssetName("Editor.7z")).toBe(true);
+    expect(isInstallableAssetName("Editor.zip.sig")).toBe(false);
     expect(isInstallableAssetName("checksums.txt")).toBe(false);
   });
 
@@ -119,6 +122,32 @@ describe("selectReleaseAsset", () => {
     const release = makeRelease(["Editor-a.dmg", "Editor-b.dmg"]);
     const selection = selectReleaseAsset(release, { machineArch: "arm64" });
     expect(selection !== null && "ambiguous" in selection).toBe(true);
+  });
+
+  test(".dmg/.pkg têm prioridade sobre arquivos compactados", () => {
+    const release = makeRelease(["Editor.dmg", "Editor-macOS.zip"]);
+    const selection = selectReleaseAsset(release, { machineArch: "arm64" });
+    expect(selection !== null && "asset" in selection && selection.asset.name).toBe("Editor.dmg");
+  });
+
+  test("usa o .zip para macOS quando a release só publica compactados", () => {
+    const release = makeRelease(["ReadmeLens-0.11.5-macOS-universal.zip", "checksums.txt", "fonte.tar.gz"]);
+    const selection = selectReleaseAsset(release, { machineArch: "arm64" });
+    expect(selection !== null && "asset" in selection && selection.asset.name).toBe("ReadmeLens-0.11.5-macOS-universal.zip");
+  });
+
+  test("compactado sem menção a macOS só é aceito por nome exato", () => {
+    const release = makeRelease(["Editor-1.0.zip", "Editor-1.0-linux.tar.gz"]);
+    expect(selectReleaseAsset(release, { machineArch: "arm64" })).toBeNull();
+    const byName = selectReleaseAsset(release, { machineArch: "arm64", assetName: "Editor-1.0.zip" });
+    expect(byName !== null && "asset" in byName && byName.asset.name).toBe("Editor-1.0.zip");
+    expect(selectReleaseAsset(release, { machineArch: "arm64", assetName: "Editor-1.0-linux.tar.gz" })).toBeNull();
+  });
+
+  test("um .zip pedido pela URL vence o .dmg da mesma release", () => {
+    const release = makeRelease(["Editor.dmg", "Editor-macOS.zip"]);
+    const selection = selectReleaseAsset(release, { machineArch: "arm64", assetName: "Editor-macOS.zip" });
+    expect(selection !== null && "asset" in selection && selection.asset.name).toBe("Editor-macOS.zip");
   });
 
   test("devolve null quando não há assets instaláveis", () => {

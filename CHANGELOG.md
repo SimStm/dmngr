@@ -8,6 +8,17 @@ The human-facing usage guide stays in the pt-BR [`README.md`](./README.md).
 
 ## [Unreleased]
 
+### Added
+
+- Install and update apps shipped as archives: `.zip`, `.7z`, `.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`
+  and `.tar.xz` containing a `.app` or `.pkg` (detected by content, not extension). Entries are
+  validated before extraction (absolute paths or `..` → exit 5), ZIP is extracted with `ditto` to keep
+  code signatures intact, and the temp dir is always removed. GitHub releases that publish only a
+  macOS archive (e.g. `App-macOS-universal.zip`) are now installable; `.dmg`/`.pkg` keep priority.
+  Registry items installed this way use `artifactType: "archive"` (dmngr ≤ 0.3.1 cannot read a
+  registry containing it — run `dmngr update-self`).
+  → [`knowledge/changes/2026-12-17/archive-app-install/`](./knowledge/changes/2026-12-17/archive-app-install/README.md)
+
 ## [0.3.1] - 2026-10-26
 
 ### Added

@@ -187,7 +187,7 @@ async function resolveGithub(ctx: Ctx, input: ParsedInput, ref: GithubRef, optio
   });
 
   if (selection === null) {
-    throw new InstallError(`a release ${release.tag} não publica arquivos .dmg/.pkg para macOS`, {
+    throw new InstallError(`a release ${release.tag} não publica arquivos .dmg/.pkg/.zip para macOS`, {
       details: { repository, tag: release.tag, assets: release.assets.map((asset) => asset.name) },
     });
   }
@@ -422,7 +422,7 @@ export async function resolveSourceForUpdate(
     if (source.channel !== options.channel) notes.push(`canal ${source.channel ?? "stable"} → ${options.channel}`);
 
     if (selection === null) {
-      throw new InstallError(`a release ${release.tag} não publica arquivos .dmg/.pkg para macOS`, {
+      throw new InstallError(`a release ${release.tag} não publica arquivos .dmg/.pkg/.zip para macOS`, {
         details: { repository: source.repository, tag: release.tag, assets: release.assets.map((asset) => asset.name) },
       });
     }

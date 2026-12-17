@@ -2,7 +2,7 @@
 
 # dmngr
 
-**Install and update any macOS app from a DMG or PKG — without opening the Finder.**
+**Install and update any macOS app from a DMG, PKG or ZIP — without opening the Finder.**
 
 [![CI](https://github.com/SimStm/dmngr/actions/workflows/ci.yml/badge.svg)](https://github.com/SimStm/dmngr/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/SimStm/dmngr)](https://github.com/SimStm/dmngr/releases/latest)
@@ -43,8 +43,8 @@ $ dmngr install 'https://github.com/exelban/stats' --json
 
 ## Features
 
-- **Install from a link or a file.** DMG and PKG, straight from the vendor's site or from a local
-  download folder.
+- **Install from a link or a file.** DMG, PKG and archives (`.zip`, `.7z`, `.tar.gz`, `.tar.bz2`,
+  `.tar.xz`) that contain an app, straight from the vendor's site or from a local download folder.
 - **GitHub releases, handled properly.** Paste the repository, a release page or a direct download URL.
   dmngr finds the newest version, picks the build that matches your Mac (Apple Silicon or Intel), and
   can follow pre-releases with `--prerelease`.
@@ -205,10 +205,10 @@ newer file for an app you already have counts as an update.
 
 | | |
 | --- | --- |
-| **Apps** | `.dmg` with an app inside, `.pkg` (directly or inside a `.dmg`) |
+| **Apps** | `.dmg` with an app inside, `.pkg` (directly or inside a `.dmg`), `.zip` / `.7z` / `.tar(.gz/.bz2/.xz)` with an app or `.pkg` inside |
 | **Sources** | GitHub releases (repository, release, tag or download link), any https link, a local file |
 | **Architectures** | Apple Silicon (`arm64`) and Intel (`x64`), including universal builds |
-| **Not yet** | `.zip` archives, encrypted disk images, Homebrew or Mac App Store apps, other operating systems |
+| **Not yet** | Nested containers (a `.dmg` inside a `.zip`), RAR / `.xip`, encrypted disk images, Homebrew or Mac App Store apps, other operating systems |
 
 Full details, including what dmngr does with each kind of link, live in
 [`knowledge/product/`](./knowledge/product/).

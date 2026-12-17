@@ -39,7 +39,9 @@ followed manually (each hop revalidated), retry with `Retry-After` on 408/425/42
 release digest. Partial files are deleted on any failure.
 
 Format is detected from content, never from the extension: XAR (`xar!`) = flat PKG, `koly` trailer =
-UDIF DMG (`encrcdsa` = encrypted, unsupported), `PK\x03\x04` = ZIP (unsupported today).
+UDIF DMG (`encrcdsa` = encrypted, unsupported), `PK\x03\x04` = ZIP, `7z\xBC\xAF\x27\x1C` = 7-Zip,
+gzip / bzip2 / xz / `ustar`@257 = tar (plain or compressed). The `koly` trailer is checked **before**
+the compressed-stream magics because a UDBZ DMG starts with a bzip2 (`BZh`) chunk.
 
 ## 4. DMG → `.app`
 
@@ -66,6 +68,24 @@ UDIF DMG (`encrcdsa` = encrypted, unsupported), `PK\x03\x04` = ZIP (unsupported 
 6. Destination: `--destination` > `config.destinationAppDir` > `/Applications` when writable >
    `~/Applications` (with a warning). Updates stay in the directory where the item already lives
    unless `--destination` is given.
+
+## 4b. Archive → `.app` / `.pkg`
+
+`withExtractedArchive()` (`src/core/install/archive.ts`):
+
+1. Lists entries with `/usr/bin/tar -tf` (bsdtar reads every supported kind) and rejects the whole
+   archive with exit 5 if any entry is absolute or has a `..` component (`/` and `\` both count as
+   separators). Nothing is extracted in that case.
+2. Extracts into `tmp/extract-<rand>/` under the state dir: ZIP with `ditto -x -k` (keeps framework
+   symlinks and AppleDouble metadata that signatures depend on), everything else with
+   `tar -x --no-same-owner`. The dir is removed in a `finally` and on signals.
+3. The same `scanMountedImage()` rules as a DMG pick the candidate (also skipping `__MACOSX`);
+   a `.app` is recorded with `artifactType: "archive"`, a `.pkg` goes through §5.
+4. Nested containers (a `.dmg` or archive inside the archive) are not opened.
+
+GitHub selection: archive assets are eligible, but `.dmg`/`.pkg` win when the release has them; by
+heuristic an archive must say macOS in its name (`mac`, `macos`, `osx`, `darwin`, `universal`…); an
+exact asset name (URL, `--pin`, saved pattern) accepts any non-Windows/Linux archive.
 
 ## 5. PKG (direct or inside a DMG)
 

@@ -16,8 +16,9 @@ Current, deliberate boundaries — each one has a reason, not an oversight:
   need to be extracted and inspected.
 - **GitHub Enterprise hosts are not recognized** as link forms; API base redirection is available via
   `DMNGR_GITHUB_API_URL`.
-- **ZIP is not supported.** Plash, Ice and AltTab publish `.zip` assets; dmngr refuses them with a
-  hint to use the vendor's DMG/PKG. ZIP→`.app` is on the roadmap.
+- **Archives are opened one level only.** `.zip`/`.7z`/`.tar*` with a `.app` or `.pkg` inside are
+  supported; a `.dmg` or archive nested inside an archive is not. RAR, `.xip`, zstd and
+  password-protected archives are unsupported. Extraction size is bounded only by the download limit.
 - **PKG is not transactional.** `installer` scripts run as root and can change services, files and
   settings outside `/Applications`; nothing is rolled back. Accepting this is an explicit override.
 - **Encrypted DMGs are rejected.**

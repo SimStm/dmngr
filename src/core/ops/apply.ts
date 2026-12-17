@@ -12,12 +12,13 @@ import {
 } from "../inspect/app-bundle.ts";
 import { inspectPkg, payloadAppPaths, readReceipts } from "../inspect/pkg.ts";
 import { installAppBundle, uniqueAppName } from "../install/app-swap.ts";
+import { withExtractedArchive } from "../install/archive.ts";
 import { scanMountedImage, withMountedDmg, type DmgCandidate } from "../install/dmg.ts";
 import { installPkg, observedAppsFromPayload } from "../install/pkg.ts";
 import { ui } from "../output.ts";
 import { chooseOne, isInteractive } from "../prompts.ts";
 import { findItemsByIdentity, type ArtifactIdentity } from "../registry/resolve.ts";
-import type { RegistryItem, SourceInfo, VerificationInfo, VersionEvidence } from "../registry/schema.ts";
+import type { ArtifactType, RegistryItem, SourceInfo, VerificationInfo, VersionEvidence } from "../registry/schema.ts";
 import { loadRegistry, uniqueItemId, updateRegistry, upsertItem } from "../registry/store.ts";
 import { normalizeTag, tagMapsToVersion } from "../versioning.ts";
 import { canPrompt, effectiveElevate, type Ctx } from "./context.ts";
@@ -42,7 +43,7 @@ import { archsOf, buildRegistryItem, sameArchs, slugify, type ItemDraft } from "
 
 export interface ApplyParams {
   ctx: Ctx;
-  /** Arquivo baixado ou local (dmg/pkg). */
+  /** Arquivo baixado ou local (dmg/pkg/arquivo compactado). */
   localPath: string;
   fileName: string;
   sizeBytes: number;
@@ -80,14 +81,23 @@ export async function applyArtifact(params: ApplyParams): Promise<ApplyResult> {
       hint: "descriptografe a imagem antes de instalar",
     });
   }
-  if (format.format === "zip") {
-    throw new InstallError("arquivos ZIP ainda não são suportados", {
-      hint: "use o .dmg ou .pkg publicado pelo fornecedor",
-    });
-  }
   if (format.format === "unknown") {
     throw new InstallError(`formato não reconhecido: ${params.fileName}`, {
-      hint: "o dmngr instala .dmg e .pkg; a extensão do arquivo não é confiável e o conteúdo não foi reconhecido",
+      hint: "o dmngr instala .dmg, .pkg e arquivos compactados (.zip, .7z, .tar, .tar.gz, .tar.bz2, .tar.xz) com um .app ou .pkg dentro; a extensão do arquivo não é confiável e o conteúdo não foi reconhecido",
+    });
+  }
+
+  if (format.format === "archive" && format.archive !== undefined) {
+    return await withExtractedArchive(params.localPath, format.archive, async (root) => {
+      const candidates = await scanMountedImage(root);
+      if (candidates.length === 0) {
+        throw new InstallError(`nenhum .app ou .pkg instalável foi encontrado em ${params.fileName}`, {
+          hint: "o dmngr não abre imagens ou arquivos compactados aninhados (ex.: .dmg dentro de .zip)",
+        });
+      }
+      const chosen = await chooseCandidate(params, candidates);
+      if (chosen.kind === "app") return await applyAppBundle(params, chosen.path, "archive");
+      return await applyPkgArtifact(params, chosen.path);
     });
   }
 
@@ -102,7 +112,7 @@ export async function applyArtifact(params: ApplyParams): Promise<ApplyResult> {
         });
       }
       const chosen = await chooseCandidate(params, candidates);
-      if (chosen.kind === "app") return await applyAppBundle(params, chosen.path);
+      if (chosen.kind === "app") return await applyAppBundle(params, chosen.path, "dmg");
       return await applyPkgArtifact(params, chosen.path);
     });
   }
@@ -114,7 +124,7 @@ export async function applyArtifact(params: ApplyParams): Promise<ApplyResult> {
 // .app
 // ---------------------------------------------------------------------------
 
-async function applyAppBundle(params: ApplyParams, appPath: string): Promise<ApplyResult> {
+async function applyAppBundle(params: ApplyParams, appPath: string, artifactType: ArtifactType): Promise<ApplyResult> {
   const { ctx } = params;
   const warnings: string[] = [];
   const notes: string[] = [];
@@ -259,7 +269,7 @@ async function applyAppBundle(params: ApplyParams, appPath: string): Promise<App
   const tagComparable = computeTagComparable(params.releaseTag, app.shortVersion, warnings);
   const draft: ItemDraft = {
     kind: "app",
-    artifactType: "dmg",
+    artifactType,
     baseId: app.bundleId ?? `app:${slugify(displayName)}`,
     displayName: keepBoth ? `${displayName} (cópia)` : displayName,
     aliases: [app.name ?? ""],
@@ -508,7 +518,7 @@ async function chooseCandidate(params: ApplyParams, candidates: DmgCandidate[]):
 
   if (canPrompt(params.ctx)) {
     const choice = await chooseOne(
-      "A imagem contém mais de um item instalável.",
+      "O artefato contém mais de um item instalável.",
       candidates.map((candidate, index) => ({
         value: String(index),
         label: candidate.relative,
@@ -518,7 +528,7 @@ async function chooseCandidate(params: ApplyParams, candidates: DmgCandidate[]):
     const chosen = candidates[Number.parseInt(choice, 10)];
     if (chosen !== undefined) return chosen;
   }
-  throw new AmbiguityError("a imagem contém vários itens instaláveis", {
+  throw new AmbiguityError("o artefato contém vários itens instaláveis", {
     hint: "rode interativamente para escolher (sem --yes)",
     details: { candidates: candidates.map((candidate) => candidate.relative) },
   });

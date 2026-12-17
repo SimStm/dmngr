@@ -173,8 +173,8 @@ export async function listAttachedImages(): Promise<AttachedImageInfo[]> {
 }
 
 /**
- * Procura candidatos instaláveis no volume montado.
- * Regras: ignora dotfiles e symlinks (inclusive o atalho para /Applications),
+ * Procura candidatos instaláveis no volume montado (ou diretório de extração).
+ * Regras: ignora dotfiles, `__MACOSX` e symlinks (inclusive o atalho para /Applications),
  * nunca sai do ponto de montagem e prioriza a menor profundidade.
  */
 export async function scanMountedImage(root: string, options: { maxDepth?: number } = {}): Promise<DmgCandidate[]> {
@@ -194,6 +194,7 @@ export async function scanMountedImage(root: string, options: { maxDepth?: numbe
     }
     for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
+      if (entry.name === "__MACOSX") continue;
       if (entry.isSymbolicLink()) continue;
       const path = join(current.dir, entry.name);
       const relative = path.slice(realRoot.length + 1);

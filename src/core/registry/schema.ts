@@ -2,7 +2,7 @@ import { StateError } from "../errors.ts";
 import { SCHEMA_VERSION } from "../../version.ts";
 
 export type ItemKind = "app" | "pkg";
-export type ArtifactType = "dmg" | "pkg" | "dir";
+export type ArtifactType = "dmg" | "pkg" | "dir" | "archive";
 export type VersionEvidence =
   | "bundle-info-plist"
   | "pkg-receipt"
@@ -204,7 +204,7 @@ function validateItem(raw: unknown, context: string): RegistryItem {
     displayName: requireString(raw.displayName, context, "displayName"),
     aliases: stringArray(raw.aliases, context, "aliases"),
     kind: oneOf(raw.kind, context, "kind", ["app", "pkg"] as const),
-    artifactType: oneOf(raw.artifactType, context, "artifactType", ["dmg", "pkg", "dir"] as const),
+    artifactType: oneOf(raw.artifactType, context, "artifactType", ["dmg", "pkg", "dir", "archive"] as const),
     bundleId: optionalString(raw.bundleId, context, "bundleId"),
     installedPath: optionalString(raw.installedPath, context, "installedPath"),
     installedVersion: optionalString(raw.installedVersion, context, "installedVersion"),
